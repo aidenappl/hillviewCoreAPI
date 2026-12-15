@@ -4,7 +4,7 @@ go 1.26.12
 
 require (
 	github.com/aidenappl/go-keyring v1.1.1
-	github.com/aidenappl/go-monitor v0.0.9
+	github.com/aidenappl/go-monitor v0.0.11
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/config v1.32.40
 	github.com/aws/aws-sdk-go-v2/credentials v1.19.39
