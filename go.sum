@@ -4,8 +4,8 @@ github.com/Masterminds/squirrel v1.5.4 h1:uUcX/aBc8O7Fg9kaISIUsHXdKuqehiXAMQTYX8
 github.com/Masterminds/squirrel v1.5.4/go.mod h1:NNaOrjSoIDfDA40n7sr2tPNZRfjzjA400rg+riTZj10=
 github.com/aidenappl/go-keyring v1.1.1 h1:IzwpUV+Md2Z/oNliulf8TC1JqqkPgflkH59nKGTGTb4=
 github.com/aidenappl/go-keyring v1.1.1/go.mod h1:VZmfDWCYbSUzIHBi/hkfQ3DUIh43uxOqi8EHfrDSK6A=
-github.com/aidenappl/go-monitor v0.0.9 h1:G1ESuE+nZspo3apg3UztFE+/OFfPiGNXMFnWfpvYlBw=
-github.com/aidenappl/go-monitor v0.0.9/go.mod h1:LZaET0uz5/Z3b2e1BFb3kRYBa/EazDtN9MYXOtisHRI=
+github.com/aidenappl/go-monitor v0.0.11 h1:9OCMSbm2fIcCgNx9HR9REp7ve21TZta0FYfAUDvsSsE=
+github.com/aidenappl/go-monitor v0.0.11/go.mod h1:ygZHBYmmFbD9RZ8yEnul7t+1X2N8tW06vy6+nFBbbXk=
 github.com/aws/aws-sdk-go-v2 v1.49.1 h1:JzGbKNAFBhJKsO0zT6XjHwOGtKpWU2WoQBA9frs/8Qg=
 github.com/aws/aws-sdk-go-v2 v1.49.1/go.mod h1:Lv3znSd2Ifs7tuw9jT40tYvtFTH72fG6nnxdDzf+RZQ=
 github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.30 h1:ULfQHRKZ397PYQfjD3onMvalTt1LT/gQ10/FaCyg3Es=
