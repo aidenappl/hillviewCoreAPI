@@ -37,6 +37,7 @@ hillviewCoreAPI/
                          #   IDENTICAL in all five Hillview Go APIs — change it in all of them
   Dockerfile             # golang:1.26-alpine build → alpine:3.24 run
   Devfile.yaml           # dev CLI commands
+  .github/workflows/pr.yml                 # PRs → gofmt, build, vet, test (no deploy)
   .github/workflows/push-to-registry.yml   # main → registry.appleby.cloud → Lattice redeploy
 ```
 
@@ -118,7 +119,7 @@ Event catalogue:
 ## 8. Operations
 
 - **Deployed on Lattice stack 19 "Hillview API"** (worker-3, `10.15.10.75`), container `hillview-core-api`, host port `8001`. Stack env holds the secrets plus `MONITOR_HILLVIEW_INGEST_URL` / `MONITOR_HILLVIEW_INGEST_KEY`; the container maps them to `MONITOR_INGEST_URL` / `MONITOR_API_KEY` and mounts a named volume at `/var/lib/monitor-spool`. Keyring: the container gets `KEYRING_URL=${KEYRING_URL}` (Lattice global) and `KEYRING_ACCESS_KEY_ID` / `KEYRING_SECRET_ACCESS_KEY` from the stack's secret env `KEYRING_HILLVIEW_CORE_ACCESS_KEY_ID` / `KEYRING_HILLVIEW_CORE_SECRET_ACCESS_KEY` — Keyring token `hillview-core-api`, granted `CONTENT_S3_ACCESS_KEY_ID` / `CONTENT_S3_SECRET_ACCESS_KEY`. A boot logs `keyring: loaded N secrets`.
-- **CI:** push to `main` → `push-to-registry.yml` builds `registry.appleby.cloud/hillview-core-api:latest` → `LATTICE_DEPLOY_URL?container=…` redeploys this container. Env or compose changes need a **stack Deploy** in Lattice — a container redeploy reuses the old config.
+- **CI:** PRs to `main` run `pr.yml` (gofmt, build, vet, test). Push to `main` → `push-to-registry.yml` builds `registry.appleby.cloud/hillview-core-api:latest` → `LATTICE_DEPLOY_URL?container=…` redeploys this container. Env or compose changes need a **stack Deploy** in Lattice — a container redeploy reuses the old config.
 - **Logs:** `lattice_get_container_logs`; **errors:** Monitor zone hillview (`monitor_list_issues` with `service: hillview-core-api`).
 - **Health:** `GET /healthcheck` (Docker healthcheck) and the healthchecks.io heartbeat. `https://api.hillview.tv/` itself has no upstream — probe a prefixed route.
 
