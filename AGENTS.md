@@ -25,7 +25,9 @@ hillviewCoreAPI/
   db/                    # `DB` (hillviewtv) and `AssetDB` (hillview_assets) connections
   docs/                  # API reference (`docs/API.md`)
   jwt/                   # Hillview JWT parsing/validation (`HVJwtClaims`)
-  mailer/                # SendGrid mail
+  mailer/                # SendGrid mail (MAIL_PROVIDER routes it to Courier)
+  mailer/courier/        # Courier copies of the email templates + Sync (no env; courier-sync uses it)
+  scripts/courier-sync/  # put mailer/courier templates into Courier and publish them
   middleware/            # request id, logging, headers, `TokenHandlers` (request log), `AccessTokenMiddleware`
   query/                 # squirrel queries
   responder/             # success/error JSON; `SendError` records the failure cause for Monitor
@@ -61,6 +63,23 @@ dev check    # gofmt -w -s . && go vet ./... && go test ./...
 | `MAIL_PROVIDER` | no | `sendgrid` (default), `courier`, or `both` (SendGrid delivers, Courier gets a shadow copy; see `mailer/sendridClient.go`) |
 | `COURIER_SENDGRID_URL` | no | Courier SendGrid-compat base, default `https://courier.appleby.cloud/compat/sendgrid` |
 | `HILLVIEW_COURIER_KEY` | with courier/both | Courier app `hillview` key (env or Keyring) |
+
+**Email templates live in this repo** (`mailer/courier/templates/`), because SendGrid's copies
+can't be imported (the SendGrid key is dead). Each is published in Courier under its SendGrid
+id as the slug (`d-75bbe45074674af6b480110344af7091`, the new-upload admin alert: `title`,
+`full_name`, `body` as raw HTML with newlines kept, `action_button_url`), so Courier's
+`/compat/sendgrid` resolves `template_id` unchanged. Anything user-controlled interpolated
+into `body` must go through `html.EscapeString`: the template renders it raw. After changing a
+template:
+
+```bash
+HILLVIEW_COURIER_KEY=... go run ./scripts/courier-sync   # PUT + publish (COURIER_API_URL overrides the base)
+go run ./scripts/courier-sync -dry-run                   # no key, no calls
+```
+
+Cutover (orchestrator, stack 19): run courier-sync, flip Courier's `hillview` app to live, set
+`MAIL_PROVIDER=courier`, Deploy. Rollback: `MAIL_PROVIDER=sendgrid` (only useful once a
+working SendGrid key is back).
 | `CONTENT_S3_ENDPOINT` | no | Content store endpoint, default `https://cdn.hillview.tv` (Hillview OpenBucket). No AWS fallback. The client sets `RequestChecksumCalculation`/`ResponseChecksumValidation` to `WhenRequired` so PutObject bodies aren't aws-chunked |
 | `CONTENT_S3_REGION / CONTENT_S3_BUCKET` | no | Default `openbucket` / `hillview-content` |
 | `CONTENT_S3_ACCESS_KEY_ID / CONTENT_S3_SECRET_ACCESS_KEY` | with endpoint | Static credentials for `CONTENT_S3_ENDPOINT` — **from Keyring** (secrets 143/144) unless set in the environment |
