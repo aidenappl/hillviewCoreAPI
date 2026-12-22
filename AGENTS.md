@@ -58,6 +58,9 @@ dev check    # gofmt -w -s . && go vet ./... && go test ./...
 | `ASSET_DATABASE_DSN` | yes | MariaDB DSN for `hillview_assets` |
 | `JWT_SIGNING_KEY` | yes | Shared Hillview JWT key |
 | `SENDGRID_API_KEY` | yes | SendGrid |
+| `MAIL_PROVIDER` | no | `sendgrid` (default), `courier`, or `both` (SendGrid delivers, Courier gets a shadow copy; see `mailer/sendridClient.go`) |
+| `COURIER_SENDGRID_URL` | no | Courier SendGrid-compat base, default `https://courier.appleby.cloud/compat/sendgrid` |
+| `HILLVIEW_COURIER_KEY` | with courier/both | Courier app `hillview` key (env or Keyring) |
 | `CONTENT_S3_ENDPOINT` | no | Content store endpoint, default `https://cdn.hillview.tv` (Hillview OpenBucket). No AWS fallback. The client sets `RequestChecksumCalculation`/`ResponseChecksumValidation` to `WhenRequired` so PutObject bodies aren't aws-chunked |
 | `CONTENT_S3_REGION / CONTENT_S3_BUCKET` | no | Default `openbucket` / `hillview-content` |
 | `CONTENT_S3_ACCESS_KEY_ID / CONTENT_S3_SECRET_ACCESS_KEY` | with endpoint | Static credentials for `CONTENT_S3_ENDPOINT` — **from Keyring** (secrets 143/144) unless set in the environment |
