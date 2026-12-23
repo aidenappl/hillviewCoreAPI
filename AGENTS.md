@@ -13,7 +13,7 @@ Served at `https://api.hillview.tv/core/v1.1` (NPM path routing on the shared `a
 - `github.com/gorilla/handlers` for CORS — a legacy deviation from the estate standard (`rs/cors`); leave it unless doing a deliberate migration
 - `github.com/aidenappl/go-monitor` **v0.0.11** — telemetry to Monitor zone `hillview` (§6)
 - `github.com/aidenappl/go-keyring` v1.1.0 — optional secrets from Keyring (`getSecret` in `env/`)
-- Also: AWS SDK v2 (S3 client for the OpenBucket content store), SendGrid (mail), golang-jwt v5, google/uuid
+- Also: AWS SDK v2 (S3 client for the OpenBucket content store), Courier (mail, through its SendGrid-compatible API; SendGrid retired 2026-12-23), golang-jwt v5, google/uuid
 
 ## 3. Project structure
 
@@ -25,7 +25,7 @@ hillviewCoreAPI/
   db/                    # `DB` (hillviewtv) and `AssetDB` (hillview_assets) connections
   docs/                  # API reference (`docs/API.md`)
   jwt/                   # Hillview JWT parsing/validation (`HVJwtClaims`)
-  mailer/                # SendGrid mail (MAIL_PROVIDER routes it to Courier)
+  mailer/                # mail through Courier only (courier/: compat send, templates, courier-sync)
   mailer/courier/        # Courier copies of the email templates + Sync (no env; courier-sync uses it)
   scripts/courier-sync/  # put mailer/courier templates into Courier and publish them
   middleware/            # request id, logging, headers, `TokenHandlers` (request log), `AccessTokenMiddleware`
@@ -59,10 +59,15 @@ dev check    # gofmt -w -s . && go vet ./... && go test ./...
 | `DATABASE_DSN` | yes | MariaDB DSN for `hillviewtv` |
 | `ASSET_DATABASE_DSN` | yes | MariaDB DSN for `hillview_assets` |
 | `JWT_SIGNING_KEY` | yes | Shared Hillview JWT key |
-| `SENDGRID_API_KEY` | yes | SendGrid |
-| `MAIL_PROVIDER` | no | `sendgrid` (default), `courier`, or `both` (SendGrid delivers, Courier gets a shadow copy; see `mailer/sendridClient.go`) |
 | `COURIER_SENDGRID_URL` | no | Courier SendGrid-compat base, default `https://courier.appleby.cloud/compat/sendgrid` |
-| `HILLVIEW_COURIER_KEY` | with courier/both | Courier app `hillview` key (env or Keyring) |
+| `HILLVIEW_COURIER_KEY` | for mail | Courier app `hillview` key (env or Keyring); unset = sends are refused (401) and logged |
+
+**Mail is Courier only.** SendGrid was retired on 2026-12-23 (APL-1084): its key already
+returned 401, so the sendgrid-go client, `MAIL_PROVIDER` and `SENDGRID_API_KEY` are gone (still
+set on stack 19 until removed; nothing reads them). `mailer.SendTemplate` →
+`courier.SendTemplate` (`mailer/courier/compat.go`) POSTs the same SendGrid v3 body as before
+(byte-for-byte, `compat_test.go`) to `{COURIER_SENDGRID_URL}/v3/mail/send`, 30 s timeout. A
+non-2xx answer is returned and logged, not an error, as with sendgrid-go.
 
 **Email templates live in this repo** (`mailer/courier/templates/`), because SendGrid's copies
 can't be imported (the SendGrid key is dead). Each is published in Courier under its SendGrid
@@ -77,9 +82,7 @@ HILLVIEW_COURIER_KEY=... go run ./scripts/courier-sync   # PUT + publish (COURIE
 go run ./scripts/courier-sync -dry-run                   # no key, no calls
 ```
 
-Cutover (orchestrator, stack 19): run courier-sync, flip Courier's `hillview` app to live, set
-`MAIL_PROVIDER=courier`, Deploy. Rollback: `MAIL_PROVIDER=sendgrid` (only useful once a
-working SendGrid key is back).
+Cutover to Courier was 2026-12-22 (stack 19); there is no SendGrid fallback any more.
 | `CONTENT_S3_ENDPOINT` | no | Content store endpoint, default `https://cdn.hillview.tv` (Hillview OpenBucket). No AWS fallback. The client sets `RequestChecksumCalculation`/`ResponseChecksumValidation` to `WhenRequired` so PutObject bodies aren't aws-chunked |
 | `CONTENT_S3_REGION / CONTENT_S3_BUCKET` | no | Default `openbucket` / `hillview-content` |
 | `CONTENT_S3_ACCESS_KEY_ID / CONTENT_S3_SECRET_ACCESS_KEY` | with endpoint | Static credentials for `CONTENT_S3_ENDPOINT` — **from Keyring** (secrets 143/144) unless set in the environment |
