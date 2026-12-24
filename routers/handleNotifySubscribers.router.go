@@ -13,6 +13,7 @@ package routers
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -145,7 +146,7 @@ func handleNotify(kind notify.Kind) http.HandlerFunc {
 				telemetry.Error(ctx, "newsletter.notify_failed", errors.Join(res.Errors...), data)
 				return
 			}
-			telemetry.Info(ctx, "newsletter.notify_sent", data)
+			log.Printf("newsletter.notify_sent: %v", data) // telemetry/ is identical across the APIs: no Info helper
 		})
 		responder.New(w, map[string]any{"notification": rec, "subscribers": len(to)})
 	}

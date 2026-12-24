@@ -84,7 +84,7 @@ func NewsletterUpload(u Upload, preheader string) Email {
 		height = fmt.Sprintf(` height="%d"`, h)
 	}
 	body := `<p style="margin:0;"><a href="` + html.EscapeString(u.URL) + `"><img src="` + html.EscapeString(img) + `" width="` + strconv.Itoa(ImageWidth) + `"` + height +
-		` alt="` + html.EscapeString(u.Title) + `" style="display:block;width:100%;max-width:` + strconv.Itoa(ImageWidth) + `px;height:auto;border:0;border-radius:8px;"></a></p>`
+		` alt="` + html.EscapeString(u.Title) + `" style="display:block;width:100%;height:auto;border:0;border-radius:8px;"></a></p>`
 	if line := FirstLine(u.Description, 160); line != "" {
 		body += `<p style="margin:16px 0 0;">` + html.EscapeString(line) + `</p>`
 	}

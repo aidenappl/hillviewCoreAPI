@@ -28,6 +28,8 @@ hillviewCoreAPI/
   mailer/                # mail through Courier only (courier/: /v1/send, courier-sync; emails/: every email's content and brand)
   mailer/courier/        # Send (/v1/send) and Sync of unsubscribe groups (no env)
   scripts/courier-sync/  # put the unsubscribe groups into Courier (none yet)
+  notify/                # newsletter upload alerts: rules (admin, public, once), chunked delivery (no env)
+  migrations/            # hand-written SQL for hillviewtv, applied with `go run ./tools/migrate [-apply] migrations/<file>.sql` (DATABASE_DSN; dry run by default)
   middleware/            # request id, logging, headers, `TokenHandlers` (request log), `AccessTokenMiddleware`
   query/                 # squirrel queries
   responder/             # success/error JSON; `SendError` records the failure cause for Monitor
@@ -76,7 +78,7 @@ adds the HillviewTV logo (`hillview.tv/assets/favicons/apple-touch-icon.png`, 48
 colours (blue from the sun mark; `dark_brand_color` for dark mode); `emails.Build` makes the
 send body from an `Email` (title, optional subtitle, body as HTML paragraphs, one button,
 preheader, group, `hide_unsubscribe`). Escape anything a user typed with `html.EscapeString`.
-The one email is `NewUploadAlert` (to each admin when a student uploads; transactional, `hide_unsubscribe`;
+The emails are `NewsletterUpload` (see *Newsletter upload alerts*) and `NewUploadAlert` (to each admin when a student uploads; transactional, `hide_unsubscribe`;
 uploader and video title escaped). `go test ./mailer/emails` checks it through a fake Courier;
 `HV_VARIANTS_DIR=<dir> go test ./mailer/emails` also writes the captured body as
 `tv-<name>.json` for test sends. The old SendGrid-id template (`d-75bb…`) stays in Courier but
@@ -116,6 +118,31 @@ Local runs need a reachable MariaDB. Leave the `MONITOR_*` variables unset local
 **Video provider ids:** video responses derive `mux_playback_id` (`https://stream.mux.com/{id}.m3u8`) from `videos.url` in `structs.Video.SetProviderIDs` — the same rules as hillviewVideoAPI's `streamurl` package; keep the two in step. Videos moved from Cloudflare Stream to Mux in October 2026; `cloudflare_id` was dropped when the Stream account was emptied (2026-10-21).
 
 **Auth:** Hillview JWTs minted by hillviewAuthAPI and signed with the shared `JWT_SIGNING_KEY`, read from `Authorization: Bearer` or the `hv_access` cookie. `AccessTokenMiddleware` calls `telemetry.SetUserID` once it resolves the user.
+
+### Newsletter upload alerts
+
+An admin announces a **public** video or playlist to the newsletter's subscribers from the team
+dashboard. Nothing sends automatically; the double opt-in (video API) stays.
+
+- `GET /admin/video/{query}/notify` → `{notification, subscribers, public}`;
+  `POST` records it and answers `{notification, subscribers}`, then sends in the background
+  (`telemetry.Go("newsletter.notify")`). The same under `/admin/playlist/{query}/notify`.
+- Admins only (`authentication` 3, the role the new-upload alert mails): students reach
+  `/admin/video` through `StudentAllowedRoutes`, so the handler checks. 409 for anything not
+  public (status 1) and for a second notify (with when it went and to how many).
+- Table `newsletter_notifications` (`migrations/2026-12-24-newsletter-notifications.sql`, unique
+  on `kind, target_id`) records who sent it, when, and the recipient count, before sending.
+- Recipients are exactly `newsletter` rows with `subscribed = 1` (`notify.SubscribersSQL`).
+  `notify.Deliver` sends `emails.NewsletterUpload` (title, the thumbnail linked at 518 px —
+  Mux asked for 1036×582 — one description line, a **Watch** button to
+  `hillview.tv/watch?v=<uuid>` or `hillview.tv/playlist/<route>`) with `template: generic`,
+  `group: newsletter`, 50 recipients per `/v1/send` 65 s apart (the app may send 120 a minute),
+  each chunk with `Idempotency-Key: hv-notify-<uuid>-<n>` (playlists `hv-notify-playlist-<route>-<n>`).
+  429s and transport errors retry the chunk with the same key (up to 5); other refusals are
+  reported. Failures go to Monitor as `newsletter.notify_failed`. Courier's bulk warm-up may
+  hold mail per domain until the next UTC day.
+- Variant for test sends: `HV_VARIANTS_DIR=<dir> go test ./mailer/emails` writes
+  `tv-newsletter-upload.json`.
 
 ### Monitor telemetry
 
