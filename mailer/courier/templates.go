@@ -8,8 +8,13 @@ import "strings"
 // emails.Brand sets the HillviewTV look.
 const GenericTemplate = "generic"
 
-// CourierGroups are the unsubscribe groups courier-sync puts into Courier (none: Core sends
-// only transactional admin alerts).
+// NewsletterGroup is the Courier unsubscribe group for newsletter mail (bulk): Courier adds
+// List-Unsubscribe and the footer links, and suppresses whoever unsubscribed. The video API
+// owns sign-ups and unsubscribes; Core sends upload alerts in it.
+const NewsletterGroup = "newsletter"
+
+// CourierGroups are the unsubscribe groups courier-sync puts into Courier. The video API's
+// courier-sync owns `newsletter` (it's the same Courier app): Core syncs none.
 var CourierGroups = []CourierGroup{}
 
 // RESTBase is Courier's API root from its SendGrid-compat URL
