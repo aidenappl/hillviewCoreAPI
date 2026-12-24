@@ -13,7 +13,7 @@ Served at `https://api.hillview.tv/core/v1.1` (NPM path routing on the shared `a
 - `github.com/gorilla/handlers` for CORS — a legacy deviation from the estate standard (`rs/cors`); leave it unless doing a deliberate migration
 - `github.com/aidenappl/go-monitor` **v0.0.11** — telemetry to Monitor zone `hillview` (§6)
 - `github.com/aidenappl/go-keyring` v1.1.0 — optional secrets from Keyring (`getSecret` in `env/`)
-- Also: AWS SDK v2 (S3 client for the OpenBucket content store), Courier (mail, through its SendGrid-compatible API; SendGrid retired 2026-12-23), golang-jwt v5, google/uuid
+- Also: AWS SDK v2 (S3 client for the OpenBucket content store), Courier (mail, `/v1/send` with the org template `generic`; SendGrid retired 2026-12-23), golang-jwt v5, google/uuid
 
 ## 3. Project structure
 
@@ -25,9 +25,9 @@ hillviewCoreAPI/
   db/                    # `DB` (hillviewtv) and `AssetDB` (hillview_assets) connections
   docs/                  # API reference (`docs/API.md`)
   jwt/                   # Hillview JWT parsing/validation (`HVJwtClaims`)
-  mailer/                # mail through Courier only (courier/: compat send, templates, courier-sync)
-  mailer/courier/        # Courier copies of the email templates + Sync (no env; courier-sync uses it)
-  scripts/courier-sync/  # put mailer/courier templates into Courier and publish them
+  mailer/                # mail through Courier only (courier/: /v1/send, courier-sync; emails/: every email's content and brand)
+  mailer/courier/        # Send (/v1/send) and Sync of unsubscribe groups (no env)
+  scripts/courier-sync/  # put the unsubscribe groups into Courier (none yet)
   middleware/            # request id, logging, headers, `TokenHandlers` (request log), `AccessTokenMiddleware`
   query/                 # squirrel queries
   responder/             # success/error JSON; `SendError` records the failure cause for Monitor
@@ -59,28 +59,28 @@ dev check    # gofmt -w -s . && go vet ./... && go test ./...
 | `DATABASE_DSN` | yes | MariaDB DSN for `hillviewtv` |
 | `ASSET_DATABASE_DSN` | yes | MariaDB DSN for `hillview_assets` |
 | `JWT_SIGNING_KEY` | yes | Shared Hillview JWT key |
-| `COURIER_SENDGRID_URL` | no | Courier SendGrid-compat base, default `https://courier.appleby.cloud/compat/sendgrid` |
+| `COURIER_SENDGRID_URL` | no | Courier SendGrid-compat base, default `https://courier.appleby.cloud/compat/sendgrid`; its origin is the REST base for sends (`/v1/send`) |
 | `HILLVIEW_COURIER_KEY` | for mail | Courier app `hillview` key (env or Keyring); unset = sends are refused (401) and logged |
 
 **Mail is Courier only.** SendGrid was retired on 2026-12-23 (APL-1084): its key already
 returned 401, so the sendgrid-go client, `MAIL_PROVIDER` and `SENDGRID_API_KEY` are gone (still
-set on stack 19 until removed; nothing reads them). `mailer.SendTemplate` →
-`courier.SendTemplate` (`mailer/courier/compat.go`) POSTs the same SendGrid v3 body as before
-(byte-for-byte, `compat_test.go`) to `{COURIER_SENDGRID_URL}/v3/mail/send`, 30 s timeout. A
-non-2xx answer is returned and logged, not an error, as with sendgrid-go.
+set on stack 19 until removed; nothing reads them). Every email is the hillview org's Courier
+template **`generic`** (courier-api `starters/generic`, README lists its variables), sent
+natively: `mailer.Send(emails.X(...))` → `courier.Send` POSTs `{from, from_name, to, template:
+"generic", group, data}` to `{Courier root}/v1/send` (the root is `COURIER_SENDGRID_URL` minus
+`/compat/sendgrid`), 30 s timeout. A non-2xx answer is returned and logged, not an error. The
+app has no template of that slug, so Courier resolves the org's.
 
-**Email templates live in this repo** (`mailer/courier/templates/`), because SendGrid's copies
-can't be imported (the SendGrid key is dead). Each is published in Courier under its SendGrid
-id as the slug (`d-75bbe45074674af6b480110344af7091`, the new-upload admin alert: `title`,
-`full_name`, `body` as raw HTML with newlines kept, `action_button_url`), so Courier's
-`/compat/sendgrid` resolves `template_id` unchanged. Anything user-controlled interpolated
-into `body` must go through `html.EscapeString`: the template renders it raw. After changing a
-template:
-
-```bash
-HILLVIEW_COURIER_KEY=... go run ./scripts/courier-sync   # PUT + publish (COURIER_API_URL overrides the base)
-go run ./scripts/courier-sync -dry-run                   # no key, no calls
-```
+**Package `mailer/emails`** (no env) holds every email's content and the brand: `emails.Brand`
+adds the HillviewTV logo (`hillview.tv/assets/favicons/apple-touch-icon.png`, 48 px), name and
+colours (blue from the sun mark; `dark_brand_color` for dark mode); `emails.Build` makes the
+send body from an `Email` (title, optional subtitle, body as HTML paragraphs, one button,
+preheader, group, `hide_unsubscribe`). Escape anything a user typed with `html.EscapeString`.
+The one email is `NewUploadAlert` (to each admin when a student uploads; transactional;
+uploader and video title escaped). `go test ./mailer/emails` checks it through a fake Courier;
+`HV_VARIANTS_DIR=<dir> go test ./mailer/emails` also writes the captured body as
+`tv-<name>.json` for test sends. The old SendGrid-id template (`d-75bb…`) stays in Courier but
+is no longer sent or synced; `scripts/courier-sync` now only puts unsubscribe groups (none yet).
 
 Cutover to Courier was 2026-12-22 (stack 19); there is no SendGrid fallback any more.
 | `CONTENT_S3_ENDPOINT` | no | Content store endpoint, default `https://cdn.hillview.tv` (Hillview OpenBucket). No AWS fallback. The client sets `RequestChecksumCalculation`/`ResponseChecksumValidation` to `WhenRequired` so PutObject bodies aren't aws-chunked |

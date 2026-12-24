@@ -2,14 +2,13 @@ package routers
 
 import (
 	"encoding/json"
-	"html"
 	"log"
 	"net/http"
 
 	"github.com/hillview.tv/coreAPI/db"
 
 	"github.com/hillview.tv/coreAPI/mailer"
-	"github.com/hillview.tv/coreAPI/mailer/courier"
+	"github.com/hillview.tv/coreAPI/mailer/emails"
 	"github.com/hillview.tv/coreAPI/middleware"
 	"github.com/hillview.tv/coreAPI/query"
 	"github.com/hillview.tv/coreAPI/responder"
@@ -80,21 +79,7 @@ func HandleCreateVideo(w http.ResponseWriter, r *http.Request) {
 		// send email to each admin
 		for _, admin := range adminUsers {
 			log.Println("ℹ️ sending email to admin", admin.Email)
-			_, err = mailer.SendTemplate(mailer.SendTemplateRequest{
-				ToEmail: admin.Email,
-				ToName:  admin.Email,
-
-				FromEmail: "notifications@hillview.tv",
-				FromName:  "HillviewTV Notifications",
-
-				TemplateID: courier.NewUploadTemplateID,
-				DynamicData: map[string]interface{}{
-					"title":             "New Upload Alert",
-					"full_name":         admin.Name,
-					"body":              "This email is to notify you that <b>" + html.EscapeString(user.Name) + "</b> uploaded a video to the Hillview TV website.\n\nIt is currently in the drafts pending your approval. Please see the team dashboard for more information.",
-					"action_button_url": "https://team.hillview.tv/team/dashboard/videos?inspect=" + video.UUID,
-				},
-			})
+			_, err = mailer.Send(emails.NewUploadAlert(admin.Email, user.Name, *req.Title, video.UUID))
 			if err != nil {
 				log.Println("failed to send email: " + err.Error())
 			}
