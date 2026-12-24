@@ -71,6 +71,9 @@ func main() {
 	admin.Handle("/video/{query}", middleware.AccessTokenMiddleware(http.HandlerFunc(routers.HandleEditVideo))).Methods(http.MethodPut)
 	admin.Handle("/videos", middleware.AccessTokenMiddleware(http.HandlerFunc(routers.HandleListVideo))).Methods(http.MethodGet)
 	admin.Handle("/video", middleware.AccessTokenMiddleware(http.HandlerFunc(routers.HandleCreateVideo))).Methods(http.MethodPost)
+	// newsletter upload alerts (admins; run 98)
+	admin.Handle("/video/{query}/notify", middleware.AccessTokenMiddleware(routers.HandleGetVideoNotify)).Methods(http.MethodGet)
+	admin.Handle("/video/{query}/notify", middleware.AccessTokenMiddleware(routers.HandleNotifyVideo)).Methods(http.MethodPost)
 
 	// spotlight
 	admin.Handle("/spotlight", middleware.AccessTokenMiddleware(http.HandlerFunc(routers.HandleListSpotlight))).Methods(http.MethodGet)
@@ -89,6 +92,8 @@ func main() {
 	admin.Handle("/playlist/{query}", middleware.AccessTokenMiddleware(http.HandlerFunc(routers.HandleUpdatePlaylist))).Methods(http.MethodPut)
 	admin.Handle("/playlist/{query}", middleware.AccessTokenMiddleware(http.HandlerFunc(routers.HandleGetPlaylist))).Methods(http.MethodGet)
 	admin.Handle("/playlist", middleware.AccessTokenMiddleware(http.HandlerFunc(routers.HandleCreatePlaylist))).Methods(http.MethodPost)
+	admin.Handle("/playlist/{query}/notify", middleware.AccessTokenMiddleware(routers.HandleGetPlaylistNotify)).Methods(http.MethodGet)
+	admin.Handle("/playlist/{query}/notify", middleware.AccessTokenMiddleware(routers.HandleNotifyPlaylist)).Methods(http.MethodPost)
 
 	// links
 	admin.Handle("/links", middleware.AccessTokenMiddleware(http.HandlerFunc(routers.HandleListLinks))).Methods(http.MethodGet)

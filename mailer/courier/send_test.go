@@ -2,13 +2,14 @@ package courier
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
 
-var testMail = Mail{From: "notifications@hillview.tv", FromName: "HillviewTV", To: "a@b.c", Template: GenericTemplate, Group: "news",
+var testMail = Mail{From: "notifications@hillview.tv", FromName: "HillviewTV", To: []string{"a@b.c"}, Template: GenericTemplate, Group: "news",
 	Data: map[string]any{"title": "T", "body": "<p>x &amp; y</p>"}}
 
 func fakeCourier(t *testing.T, status int, check func(r *http.Request, body []byte)) string {
@@ -37,7 +38,7 @@ func TestSend(t *testing.T) {
 		if err := json.Unmarshal(body, &got); err != nil {
 			t.Fatal(err)
 		}
-		if got["template"] != "generic" || got["group"] != "news" || got["to"] != "a@b.c" || got["from"] != "notifications@hillview.tv" || got["from_name"] != "HillviewTV" {
+		if got["template"] != "generic" || got["group"] != "news" || fmt.Sprint(got["to"]) != "[a@b.c]" || got["from"] != "notifications@hillview.tv" || got["from_name"] != "HillviewTV" {
 			t.Errorf("body = %s", body)
 		}
 		if _, ok := got["subject"]; ok {
@@ -65,5 +66,16 @@ func TestSendRefusalIsNotAnError(t *testing.T) {
 func TestSendTransportError(t *testing.T) {
 	if _, err := Send("http://127.0.0.1:1", "k", testMail); err == nil {
 		t.Fatal("want a transport error")
+	}
+}
+
+func TestSendIdempotent(t *testing.T) {
+	url := fakeCourier(t, http.StatusAccepted, func(r *http.Request, _ []byte) {
+		if r.Header.Get("Idempotency-Key") != "hv-1" {
+			t.Errorf("Idempotency-Key = %q", r.Header.Get("Idempotency-Key"))
+		}
+	})
+	if _, err := SendIdempotent(url, "k", testMail, "hv-1"); err != nil {
+		t.Fatal(err)
 	}
 }

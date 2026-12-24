@@ -25,11 +25,12 @@ type Response struct {
 	Body       string
 }
 
-// Mail is one templated email to one recipient: the /v1/send body.
+// Mail is one templated email to one or more recipients: the /v1/send body.
+// Courier makes one message per recipient, so they never see each other.
 type Mail struct {
 	From     string         `json:"from"`
 	FromName string         `json:"from_name,omitempty"`
-	To       string         `json:"to"`
+	To       []string       `json:"to"`
 	Subject  string         `json:"subject,omitempty"`
 	Template string         `json:"template"`
 	Group    string         `json:"group,omitempty"`
@@ -37,7 +38,12 @@ type Mail struct {
 }
 
 // Send sends m through Courier at base (https://courier.appleby.cloud) with key.
-func Send(base, key string, m Mail) (*Response, error) {
+func Send(base, key string, m Mail) (*Response, error) { return SendIdempotent(base, key, m, "") }
+
+// SendIdempotent is Send with an Idempotency-Key (unless ""): Courier replays
+// the first answer for 24 hours instead of sending again, and doesn't store
+// refusals such as 429 rate_limited, so a retry with the same key runs.
+func SendIdempotent(base, key string, m Mail, idemKey string) (*Response, error) {
 	body, err := json.Marshal(m)
 	if err != nil {
 		return nil, fmt.Errorf("courier: encoding the send: %w", err)
@@ -49,6 +55,9 @@ func Send(base, key string, m Mail) (*Response, error) {
 	req.Header.Set("Authorization", "Bearer "+key)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
+	if idemKey != "" {
+		req.Header.Set("Idempotency-Key", idemKey)
+	}
 	res, err := sendClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("courier: send: %w", err)

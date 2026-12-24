@@ -94,7 +94,11 @@ func Go(ctx context.Context, name string, fn func(ctx context.Context)) {
 	monitor.Go(ctx, name, fn)
 }
 
-// Warn and Error emit a named event outside a request (background jobs).
+// Info, Warn and Error emit a named event outside a request (background jobs).
+func Info(ctx context.Context, name string, data map[string]any) {
+	monitor.Info(ctx, name, data)
+}
+
 func Warn(ctx context.Context, name string, err error, data map[string]any) {
 	monitor.Warn(ctx, name, withErr(data, err))
 }
