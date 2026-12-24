@@ -76,7 +76,7 @@ adds the HillviewTV logo (`hillview.tv/assets/favicons/apple-touch-icon.png`, 48
 colours (blue from the sun mark; `dark_brand_color` for dark mode); `emails.Build` makes the
 send body from an `Email` (title, optional subtitle, body as HTML paragraphs, one button,
 preheader, group, `hide_unsubscribe`). Escape anything a user typed with `html.EscapeString`.
-The one email is `NewUploadAlert` (to each admin when a student uploads; transactional;
+The one email is `NewUploadAlert` (to each admin when a student uploads; transactional, `hide_unsubscribe`;
 uploader and video title escaped). `go test ./mailer/emails` checks it through a fake Courier;
 `HV_VARIANTS_DIR=<dir> go test ./mailer/emails` also writes the captured body as
 `tv-<name>.json` for test sends. The old SendGrid-id template (`d-75bb…`) stays in Courier but

@@ -57,7 +57,7 @@ func TestVariants(t *testing.T) {
 		}
 	}
 	alert := Build(NewUploadAlert("a@b.c", "Sam <Student>", "Spring Musical & Finale", "u"))
-	if alert.Group != "" || !strings.Contains(alert.Data["body"].(string), "Sam &lt;Student&gt;") || !strings.Contains(alert.Data["body"].(string), "Spring Musical &amp; Finale") {
+	if alert.Group != "" || alert.Data["hide_unsubscribe"] != true || !strings.Contains(alert.Data["body"].(string), "Sam &lt;Student&gt;") || !strings.Contains(alert.Data["body"].(string), "Spring Musical &amp; Finale") {
 		t.Errorf("the alert is transactional with escaped input: %+v", alert)
 	}
 }

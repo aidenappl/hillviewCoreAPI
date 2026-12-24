@@ -44,7 +44,7 @@ func Build(e Email) courier.Mail {
 }
 
 // NewUploadAlert tells an admin a student uploaded a video, which waits in drafts for their
-// approval. uploader and title are user input: escaped here.
+// approval (transactional, no unsubscribe link). uploader and title are user input: escaped here.
 func NewUploadAlert(to, uploader, title, videoUUID string) Email {
 	who := html.EscapeString(uploader)
 	return Email{
@@ -54,5 +54,7 @@ func NewUploadAlert(to, uploader, title, videoUUID string) Email {
 		Body:       "<p><b>" + who + "</b> uploaded <b>" + html.EscapeString(title) + "</b> to HillviewTV. It stays in drafts until you approve it.</p>",
 		ButtonText: "Review video",
 		ButtonURL:  "https://team.hillview.tv/team/dashboard/videos?inspect=" + videoUUID,
+		// A staff alert, not a subscription: no unsubscribe link.
+		NoUnsubLink: true,
 	}
 }
